@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Butt Talks"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ButtTalks</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; background:#0f0f0f; color:#fff; font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overscroll-behavior:none; }
+  #app { position:fixed; inset:0; overflow:hidden; }
+  .view { position:absolute; inset:0; display:none; }
+  .view.active { display:block; }
+
+  /* HEADER (YouTube style) */
+  #topbar { position:absolute; top:0; left:0; right:0; height:50px; display:flex; align-items:center; padding:0 8px 0 14px; z-index:40; background:rgba(15,15,15,.97); }
+  .logo { font-weight:800; font-size:17px; letter-spacing:-.3px; display:flex; align-items:center; gap:6px; }
+  .logo .peach { font-size:19px; }
+  .modetabs { display:flex; gap:16px; margin-left:16px; flex:1; }
+  .modetabs span { font-size:15px; font-weight:600; color:#aaa; cursor:pointer; }
+  .modetabs span.on { color:#fff; font-weight:800; border-bottom:2px solid #fe2c55; padding-bottom:3px; }
+  #topbar .ico { background:none; border:none; color:#fff; font-size:19px; padding:8px; cursor:pointer; }
+  .avatar-mini { width:30px; height:30px; border-radius:50%; background:linear-gradient(135deg,#fe2c55,#ff7a00); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; margin-left:4px; }
+
+  /* TIKTOK FEED */
+  #home { padding-top:50px; height:100%; }
+  #feed { position:absolute; top:50px; bottom:56px; left:0; right:0; overflow-y:scroll; scroll-snap-type:y mandatory; scrollbar-width:none; }
+  #feed::-webkit-scrollbar { display:none; }
+  #home.gridmode #feed { display:none; }
+  .post { position:relative; height:100%; width:100%; scroll-snap-align:start; scroll-snap-stop:always; overflow:hidden; background:#111; }
+  .post video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .gradient { position:absolute; left:0; right:0; bottom:0; height:40%; background:linear-gradient(to top,rgba(0,0,0,.6),transparent); pointer-events:none; }
+  .meta { position:absolute; left:14px; bottom:80px; max-width:72%; }
+  .meta .user { font-weight:700; font-size:16px; text-shadow:0 1px 3px rgba(0,0,0,.7); cursor:pointer; }
+  .meta .caption { font-size:14px; margin-top:4px; text-shadow:0 1px 3px rgba(0,0,0,.7); }
+  .meta .song { font-size:13px; margin-top:6px; opacity:.9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60vw; }
+  .meta .song::before { content:"♪ "; }
+  .rail { position:absolute; right:8px; bottom:88px; display:flex; flex-direction:column; align-items:center; gap:16px; z-index:5; }
+  .rail button { background:none; border:none; color:#fff; display:flex; flex-direction:column; align-items:center; gap:3px; font-size:11px; font-weight:600; cursor:pointer; text-shadow:0 1px 3px rgba(0,0,0,.7); }
+  .rail .icon { font-size:29px; line-height:1; transition:transform .15s; }
+  .rail button:active .icon { transform:scale(1.25); }
+  .rail .liked .icon { color:#fe2c55; filter:drop-shadow(0 0 6px rgba(254,44,85,.8)); }
+  .avatar { width:44px; height:44px; border-radius:50%; background:linear-gradient(135deg,#25f4ee,#fe2c55); border:2px solid #fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:17px; margin-bottom:6px; position:relative; }
+  .follow-dot { position:absolute; bottom:-9px; left:50%; transform:translateX(-50%); width:20px; height:20px; border-radius:50%; background:#fe2c55; color:#fff; font-size:13px; line-height:20px; text-align:center; font-weight:700; }
+  .follow-dot.done { background:#333; content:"+"; }
+  .heart-burst { position:absolute; left:50%; top:45%; transform:translate(-50%,-50%); font-size:110px; opacity:0; pointer-events:none; z-index:9; }
+  .heart-burst.go { animation:pop .8s ease-out; }
+  @keyframes pop { 0%{opacity:0;transform:translate(-50%,-50%) scale(.4)} 25%{opacity:1;transform:translate(-50%,-50%) scale(1.2)} 60%{opacity:1;transform:translate(-50%,-50%) scale(1)} 100%{opacity:0;transform:translate(-50%,-60%) scale(1)} }
+  .progress { position:absolute; left:0; right:0; bottom:0; height:3px; background:rgba(255,255,255,.2); z-index:6; }
+  .progress i { display:block; height:100%; width:0; background:#fe2c55; }
+  .pausetag { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:60px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:8; }
+
+  /* YOUTUBE GRID */
+  #homegrid { position:absolute; top:50px; bottom:56px; left:0; right:0; overflow-y:auto; display:none; scrollbar-width:none; }
+  #home.gridmode #homegrid { display:block; }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding:10px 12px; scrollbar-width:none; position:sticky; top:0; background:#0f0f0f; z-index:5; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chips span { flex:none; background:#272727; color:#fff; padding:7px 13px; border-radius:8px; font-size:13px; font-weight:500; cursor:pointer; }
+  .chips span.on { background:#f1f1f1; color:#0f0f0f; font-weight:700; }
+  .card { display:block; width:100%; padding:0 0 14px; background:none; border:none; color:#fff; text-align:left; cursor:pointer; }
+  .thumb { position:relative; width:100%; aspect-ratio:16/9; background:#1c1c1e; overflow:hidden; border-radius:12px; margin:0 12px; width:calc(100% - 24px); }
+  .thumb video { width:100%; height:100%; object-fit:cover; }
+  .badge { position:absolute; right:8px; bottom:8px; background:rgba(0,0,0,.8); border-radius:4px; font-size:11px; font-weight:600; padding:2px 5px; }
+  .cardinfo { display:flex; gap:10px; padding:10px 12px 0; }
+  .cardinfo .ca { width:38px; height:38px; border-radius:50%; flex:none; background:linear-gradient(135deg,#25f4ee,#fe2c55); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; }
+  .cardinfo .tt { flex:1; min-width:0; }
+  .cardinfo .title { font-size:14.5px; font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .cardinfo .sub { font-size:12.5px; color:#aaa; margin-top:4px; }
+  .cardinfo .sub b { color:#ddd; font-weight:600; }
+  .kebab { color:#aaa; font-size:16px; padding:2px 6px; }
+
+  /* WATCH (YouTube) */
+  #watch { background:#0f0f0f; z-index:60; overflow-y:auto; }
+  #watch .player { position:relative; top:0; width:100%; aspect-ratio:16/9; background:#000; }
+  #watch .player video { width:100%; height:100%; object-fit:contain; }
+  .wtitle { padding:12px 14px 4px; font-size:16px; font-weight:700; line-height:1.35; }
+  .wstats { padding:0 14px; font-size:12.5px; color:#aaa; }
+  .wchannel { display:flex; align-items:center; gap:10px; padding:12px 14px; }
+  .wchannel .ca { width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#25f4ee,#fe2c55); display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .wchannel .cn { flex:1; }
+  .wchannel .cn b { font-size:14px; display:block; }
+  .wchannel .cn small { color:#aaa; font-size:12px; }
+  .subbtn { background:#f1f1f1; color:#0f0f0f; border:none; border-radius:18px; padding:9px 16px; font-weight:700; font-size:13px; cursor:pointer; }
+  .subbtn.done { background:#272727; color:#fff; }
+  .wactions { display:flex; gap:8px; padding:4px 14px 12px; overflow-x:auto; scrollbar-width:none; }
+  .wactions::-webkit-scrollbar { display:none; }
+  .wactions button { flex:none; background:#272727; color:#fff; border:none; border-radius:18px; padding:9px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+  .wactions button.on { background:#fe2c55; }
+  .wdesc { margin:0 14px 10px; background:#272727; border-radius:12px; padding:10px 12px; font-size:13px; line-height:1.45; }
+  .wrelhead { padding:6px 14px; font-weight:700; font-size:14px; }
+  .rel { display:flex; gap:10px; padding:6px 14px; cursor:pointer; }
+  .rel .rthumb { width:150px; aspect-ratio:16/9; flex:none; background:#1c1c1e; border-radius:8px; overflow:hidden; }
+  .rel .rthumb video { width:100%; height:100%; object-fit:cover; }
+  .rel .rt { flex:1; min-width:0; }
+  .rel .rt .t { font-size:13.5px; font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .rel .rt .s { font-size:12px; color:#aaa; margin-top:4px; }
+  .backbtn { position:absolute; top:10px; left:8px; z-index:65; background:rgba(0,0,0,.5); border:none; color:#fff; font-size:20px; width:40px; height:40px; border-radius:50%; cursor:pointer; }
+
+  /* DISCOVER */
+  #discover { background:#0f0f0f; }
+  .searchbar { display:flex; gap:10px; padding:10px 12px 6px; }
+  .searchbar input { flex:1; background:#272727; border:none; border-radius:20px; padding:10px 16px; color:#fff; font-size:14px; outline:none; }
+  #dgrid { position:absolute; top:104px; bottom:56px; left:0; right:0; overflow-y:auto; padding:0 12px; }
+
+  /* INBOX */
+  #inbox { background:#0f0f0f; }
+  #inbox .ib { position:absolute; top:50px; bottom:56px; left:0; right:0; overflow-y:auto; }
+  .notif { display:flex; gap:12px; padding:12px 14px; border-bottom:1px solid #1f1f1f; align-items:flex-start; cursor:pointer; }
+  .notif .na { width:42px; height:42px; border-radius:50%; flex:none; background:linear-gradient(135deg,#25f4ee,#fe2c55); display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .notif .nt { flex:1; font-size:13.5px; line-height:1.4; }
+  .notif .nt b { font-weight:700; }
+  .notif .nt small { display:block; color:#aaa; margin-top:3px; font-size:12px; }
+  .notif .nthumb { width:52px; height:66px; flex:none; border-radius:6px; overflow:hidden; background:#222; }
+  .notif .nthumb video { width:100%; height:100%; object-fit:cover; }
+
+  /* PROFILE */
+  #profile { background:#0f0f0f; }
+  #profile .pb { position:absolute; top:50px; bottom:56px; left:0; right:0; overflow-y:auto; }
+  .pbanner { height:92px; background:linear-gradient(120deg,#fe2c55,#25f4ee); }
+  .phead { text-align:center; margin-top:-44px; position:relative; }
+  .pavatar { width:88px; height:88px; border-radius:50%; border:4px solid #0f0f0f; background:linear-gradient(135deg,#fe2c55,#ff7a00); margin:0 auto; display:flex; align-items:center; justify-content:center; font-size:34px; font-weight:800; }
+  .pname { font-weight:800; font-size:17px; margin-top:8px; }
+  .phandle { color:#aaa; font-size:13px; margin-top:2px; }
+  .pstats { display:flex; justify-content:center; gap:26px; margin-top:12px; }
+  .pstats div { text-align:center; }
+  .pstats b { display:block; font-size:15px; }
+  .pstats small { color:#aaa; font-size:12px; }
+  .pbtns { display:flex; gap:8px; justify-content:center; margin:14px 0 4px; }
+  .pbtns button { border-radius:8px; border:none; padding:9px 18px; font-weight:700; font-size:13px; cursor:pointer; }
+  .pedit { background:#272727; color:#fff; }
+  .psub { background:#fe2c55; color:#fff; }
+  .ptabs { display:flex; border-bottom:1px solid #1f1f1f; margin-top:10px; }
+  .ptabs span { flex:1; text-align:center; padding:11px 0; color:#aaa; font-weight:600; font-size:13px; cursor:pointer; }
+  .ptabs span.on { color:#fff; border-bottom:2px solid #fff; }
+  #pgrid, #dgrid2, .ggrid { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; }
+  .gitem { position:relative; aspect-ratio:9/14; background:#1c1c1e; overflow:hidden; cursor:pointer; }
+  .gitem video { width:100%; height:100%; object-fit:cover; }
+  .gitem .gl { position:absolute; left:6px; bottom:5px; font-size:11px; font-weight:700; text-shadow:0 1px 2px #000; display:flex; gap:4px; align-items:center; }
+
+  /* NAV */
+  #nav { position:absolute; left:0; right:0; bottom:0; height:56px; display:flex; align-items:center; justify-content:space-around; background:rgba(10,10,10,.97); z-index:50; padding-bottom:env(safe-area-inset-bottom); border-top:1px solid #1f1f1f; }
+  #nav button { background:none; border:none; color:#9a9a9a; font-size:10.5px; font-weight:600; display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer; }
+  #nav button.on { color:#fff; }
+  #nav .glyph { font-size:21px; line-height:1; }
+  #nav .plus { width:44px; height:30px; border-radius:8px; background:linear-gradient(90deg,#fe2c55,#ff0000); color:#fff; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; }
+
+  /* SHEET (comments / share) */
+  .sheet { position:absolute; left:0; right:0; bottom:0; max-height:64%; background:#1c1c1e; border-radius:14px 14px 0 0; z-index:80; transform:translateY(100%); transition:transform .25s ease; display:flex; flex-direction:column; }
+  .sheet.open { transform:translateY(0); }
+  .sheet .head { padding:12px 16px; font-weight:700; border-bottom:1px solid #2c2c2e; display:flex; justify-content:space-between; }
+  .sheet .head small { color:#9a9a9a; font-weight:400; cursor:pointer; }
+  .sheet .body { overflow-y:auto; padding:8px 16px 12px; }
+  .cmt { display:flex; gap:10px; padding:8px 0; }
+  .cmt .ca { width:32px; height:32px; border-radius:50%; flex:none; background:linear-gradient(135deg,#25f4ee,#fe2c55); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; }
+  .cmt .ct { font-size:14px; line-height:1.35; flex:1; }
+  .cmt .ct b { font-size:13px; color:#bbb; margin-right:6px; }
+  .cmt .heart { background:none; border:none; color:#888; font-size:14px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; }
+  .cmt .heart.on { color:#fe2c55; }
+  .sheet .inputrow { display:flex; gap:8px; margin:8px 16px 16px; }
+  .sheet input { flex:1; padding:10px 14px; border-radius:20px; border:none; background:#2c2c2e; color:#fff; font-size:14px; outline:none; }
+  .sheet .send { background:#fe2c55; border:none; color:#fff; border-radius:20px; padding:0 16px; font-weight:700; cursor:pointer; }
+  .sharegrid { display:flex; gap:14px; padding:14px 16px 22px; overflow-x:auto; }
+  .sharegrid .sh { text-align:center; font-size:11px; color:#ccc; cursor:pointer; }
+  .sharegrid .sh .b { width:52px; height:52px; border-radius:50%; background:#2c2c2e; display:flex; align-items:center; justify-content:center; font-size:24px; margin-bottom:5px; }
+
+  #toast { position:absolute; left:50%; bottom:110px; transform:translateX(-50%) translateY(20px); background:rgba(40,40,40,.95); color:#fff; padding:10px 18px; border-radius:22px; font-size:13px; opacity:0; transition:all .25s; z-index:99; pointer-events:none; white-space:nowrap; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="logo"><span class="peach">🍑</span>Butt Talks</div>
+    <div class="modetabs"><span id="tabFeed" class="on">For You</span><span id="tabGrid">Videos</span></div>
+    <button class="ico" id="searchTop">🔍</button>
+    <div class="avatar-mini">B</div>
+  </header>
+
+  <section class="view" id="home">
+    <div id="feed"></div>
+    <div id="homegrid">
+      <div class="chips" id="chips"></div>
+      <div id="glist"></div>
+    </div>
+  </section>
+
+  <section class="view" id="discover">
+    <div class="searchbar"><input id="q" placeholder="Search Butt Talks" autocomplete="off"><button class="ico" id="qbtn">🔍</button></div>
+    <div class="chips" id="dtags"></div>
+    <div id="dgrid" class="ggrid"></div>
+  </section>
+
+  <section class="view" id="inbox">
+    <div class="ib"><div id="iblist"></div></div>
+  </section>
+
+  <section class="view" id="profile">
+    <div class="pb">
+      <div class="pbanner"></div>
+      <div class="phead">
+        <div class="pavatar">🍑</div>
+        <div class="pname">Butt Talks Team</div>
+        <div class="phandle">@butttalks_team</div>
+      </div>
+      <div class="pstats"><div><b id="pfol">312</b><small>Following</small></div><div><b>1.2M</b><small>Followers</small></div><div><b>8.4M</b><small>Likes</small></div></div>
+      <div class="pbtns"><button class="psub" id="psub">Follow +</button><button class="pedit">Edit profile</button></div>
+      <div class="ptabs"><span class="on">Videos</span><span>Liked</span><span>Saved</span></div>
+      <div id="pgrid" class="ggrid"></div>
+    </div>
+  </section>
+
+  <section class="view" id="watch">
+    <button class="backbtn" id="wback">‹</button>
+    <div class="player"><video id="wvid" controls playsinline></video></div>
+    <div class="wtitle" id="wtitle"></div>
+    <div class="wstats" id="wstats"></div>
+    <div class="wchannel"><div class="ca" id="wca"></div><div class="cn"><b id="wname"></b><small id="wsubs"></small></div><button class="subbtn" id="wsub">Subscribe</button></div>
+    <div class="wactions">
+      <button id="wlike">👍 0</button>
+      <button id="wdis">👎</button>
+      <button id="wshare">↗ Share</button>
+      <button id="wcmt">💬 0</button>
+    </div>
+    <div class="wdesc" id="wdesc"></div>
+    <div class="wrelhead">More videos</div>
+    <div id="wrel"></div>
+  </section>
+
+  <nav id="nav">
+    <button class="on" data-v="home"><span class="glyph">🏠</span>Home</button>
+    <button data-v="discover"><span class="glyph">🔍</span>Discover</button>
+    <button class="plus" id="plusbtn">+</button>
+    <button data-v="inbox"><span class="glyph">💬</span>Inbox</button>
+    <button data-v="profile"><span class="glyph">👤</span>Profile</button>
+  </nav>
+
+  <div class="sheet" id="cmtsheet">
+    <div class="head"><span id="cmtcount">0 comments</span><small id="cmtclose">Done</small></div>
+    <div class="body" id="cmtlist"></div>
+    <div class="inputrow"><input id="cmtinput" placeholder="Add a comment..." autocomplete="off"><button class="send" id="cmtsend">Post</button></div>
+  </div>
+
+  <div class="sheet" id="sharesheet">
+    <div class="head"><span>Share to</span><small id="shareclose">Cancel</small></div>
+    <div class="sharegrid">
+      <div class="sh" data-copy="1"><div class="b">🔗</div>Copy link</div>
+      <div class="sh"><div class="b">💬</div>Messages</div>
+      <div class="sh"><div class="b">📸</div>Instagram</div>
+      <div class="sh"><div class="b">🎵</div>TikTok</div>
+      <div class="sh"><div class="b">🐦</div>X</div>
+      <div class="sh"><div class="b">👻</div>Snapchat</div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+var POSTS = [{"src": "bt1.mp4", "user": "@neon.nights", "name": "neon.nights", "ini": "N", "caption": "when the neon hits different 💡 #nightvibes #fyp", "song": "Neon Nights - synthwave", "likes": "128.7K", "comments": 356, "ago": "2 days ago", "views": "1.5M views", "subs": "7.3K subscribers"}, {"src": "bt2.mp4", "user": "@frost.faye", "name": "frost.faye", "ini": "F", "caption": "it's giving frozen ❄️ #winterfit", "song": "Ice Cold - trap remix", "likes": "48.2K", "comments": 12, "ago": "4 days ago", "views": "563.9K views", "subs": "9.0K subscribers"}, {"src": "bt3.mp4", "user": "@cutecouples", "name": "cutecouples", "ini": "C", "caption": "tag your person 👀 #couplegoals", "song": "original sound - cutecouples", "likes": "301K", "comments": 812, "ago": "5 days ago", "views": "3.5M views", "subs": "7.3K subscribers"}, {"src": "bt4.mp4", "user": "@cozy.mode", "name": "cozy.mode", "ini": "C", "caption": "POV: slow Sunday mornings ☕ #cozytok", "song": "Sunday Soft - lo-fi", "likes": "23.9K", "comments": 64, "ago": "1 week ago", "views": "279.6K views", "subs": "2.7K subscribers"}, {"src": "bt5.mp4", "user": "@wheelz", "name": "wheelz", "ini": "W", "caption": "found this booth downtown 📞 #streetwear", "song": "original sound - wheelz", "likes": "76.4K", "comments": 98, "ago": "3 days ago", "views": "893.9K views", "subs": "8.8K subscribers"}, {"src": "bt6.mp4", "user": "@parkdates", "name": "parkdates", "ini": "P", "caption": "date day dump 🌳❤️ #fyp", "song": "Golden Hour - acoustic", "likes": "112K", "comments": 230, "ago": "6 days ago", "views": "1.3M views", "subs": "2.7K subscribers"}, {"src": "bt7.mp4", "user": "@chefmode", "name": "chefmode", "ini": "C", "caption": "pie o'clock 🥧 #foodtok", "song": "Kitchen Groove - chefmode", "likes": "64.1K", "comments": 187, "ago": "12 hours ago", "views": "750.0K views", "subs": "4.4K subscribers"}, {"src": "bt8.mp4", "user": "@studytok.sam", "name": "studytok.sam", "ini": "S", "caption": "restock my pencil pouch with me ✏️ #studytok", "song": "Focus Beats - study lofi", "likes": "19.3K", "comments": 43, "ago": "2 weeks ago", "views": "225.8K views", "subs": "5.6K subscribers"}, {"src": "bt9.mp4", "user": "@oldlove", "name": "oldlove", "ini": "O", "caption": "52 years and he still holds my hand 🥺 #truelove", "song": "First Dance - waltz", "likes": "488K", "comments": 1204, "ago": "1 month ago", "views": "5.7M views", "subs": "6.1K subscribers"}, {"src": "bt10.mp4", "user": "@moody.mia", "name": "moody.mia", "ini": "M", "caption": "villain era: activated 🖤 #aesthetic", "song": "Dark Aura - phonk", "likes": "87.2K", "comments": 156, "ago": "3 weeks ago", "views": "1.0M views", "subs": "2.7K subscribers"}, {"src": "bt11.mp4", "user": "@tablescaped", "name": "tablescaped", "ini": "T", "caption": "fall tablescape dump 🍂 #fallvibes", "song": "Autumn Leaves - jazz", "likes": "12.6K", "comments": 28, "ago": "4 weeks ago", "views": "147.4K views", "subs": "7.3K subscribers"}, {"src": "bt12.mp4", "user": "@soft.launch", "name": "soft.launch", "ini": "S", "caption": "soft launch era 🥹 #relationship", "song": "Hold Me - r&b", "likes": "55.8K", "comments": 91, "ago": "9 days ago", "views": "652.9K views", "subs": "7.3K subscribers"}, {"src": "bt13.mp4", "user": "@goldenhour", "name": "goldenhour", "ini": "G", "caption": "caught this on our evening walk 🌅 #goldenhour", "song": "Sunset Drive - lo-fi beats", "likes": "93.4K", "comments": 210, "ago": "1 day ago", "views": "1.1M views", "subs": "9.0K subscribers"}, {"src": "bt14.mp4", "user": "@cozyvibes", "name": "cozyvibes", "ini": "C", "caption": "latte, leaves, no notes 🤎 #falltok", "song": "Cozy Coffee - jazzhop", "likes": "34.0K", "comments": 57, "ago": "2 months ago", "views": "397.8K views", "subs": "2.7K subscribers"}];
+var HOME = "https://hue76.github.io/Butttalks/";
+var TAGS = ["All","For you","Trending","Couples","Food","Cozy","Aesthetic","Fashion","Study","Outdoors","Music"];
+var TAGMAP = { "For you":"", Trending:"", Couples:"couple|love|soft", Food:"food|pie|latte|coffee", Cozy:"cozy|fall|sunday|leaves|autumn", Aesthetic:"aesthetic|neon|moody|villain", Fashion:"fashion|winter|streetwear|frozen", Study:"study|pencil|restock", Outdoors:"walk|park|booth|hill|golden", Music:"" };
+var SEEDCOMMENTS = [
+  ["@vibegirl_22","this is so real 😂",124],["@dailygrind","okay but the transition at 0:03",89],["@matt.exe","who else watching at 2am",57],["@lena.b","not me saving this immediately",43],["@tacoking","algorithm brought me here and im grateful",31]
+];
+var state = { mode:"feed", following:{}, liked:{}, subs:{}, cmtliked:{} };
+try { var saved = JSON.parse(localStorage.getItem("bt_state")||"null"); if (saved) state = saved; } catch(e) {}
+function persist(){ try { localStorage.setItem("bt_state", JSON.stringify(state)); } catch(e) {} }
+function el(tag, cls, html){ var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function fmt(n){ return n >= 1000 ? (n/1000).toFixed(1).replace(/\.0$/,"") + "K" : String(n); }
+function num(s){ var m = String(s).replace(/,/g,""); var f = parseFloat(m); if (m.indexOf("K")>-1) return Math.round(f*1000); if (m.indexOf("M")>-1) return Math.round(f*1000000); return f; }
+function toast(msg){ var t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove("show"); }, 1800); }
+
+/* ---------- FEED ---------- */
+function buildFeed(){
+  var feed = document.getElementById("feed");
+  feed.innerHTML = "";
+  POSTS.forEach(function(p, i){
+    var post = el("div","post");
+    post.dataset.i = i;
+    var v = el("video"); v.src = p.src; v.loop = true; v.muted = true; v.playsInline = true; v.setAttribute("playsinline",""); v.setAttribute("muted","");
+    post.appendChild(v);
+    post.appendChild(el("div","gradient"));
+    var meta = el("div","meta");
+    meta.innerHTML = '<div class="user">'+p.user+'</div><div class="caption">'+p.caption+'</div><div class="song">'+p.song+'</div>';
+    meta.querySelector(".user").onclick = function(){ openProfile(); };
+    post.appendChild(meta);
+    var rail = el("div","rail");
+    var likeBtn = el("button", null, '<span class="icon">🤍</span><span>'+p.likes+'</span>');
+    likeBtn.onclick = function(){ toggleLike(i, likeBtn); };
+    var cmtBtn = el("button", null, '<span class="icon">💬</span><span>'+p.comments+'</span>');
+    cmtBtn.onclick = function(){ openComments(i); };
+    var shareBtn = el("button", null, '<span class="icon">↗</span><span>Share</span>');
+    shareBtn.onclick = function(){ openShare(i); };
+    var av = el("div","avatar", p.ini);
+    var fdot = el("div","follow-dot", state.following[p.user] ? "" : "+");
+    if (state.following[p.user]) fdot.classList.add("done");
+    fdot.onclick = function(ev){ ev.stopPropagation(); toggleFollow(p.user, fdot); };
+    av.appendChild(fdot);
+    var avBtn = el("button", null); avBtn.appendChild(av);
+    rail.appendChild(avBtn); rail.appendChild(likeBtn); rail.appendChild(cmtBtn); rail.appendChild(shareBtn);
+    post.appendChild(rail);
+    var burst = el("div","heart-burst","❤️"); post.appendChild(burst);
+    var pause = el("div","pausetag","▶️"); post.appendChild(pause);
+    post.appendChild(el("div","progress","<i></i>"));
+    var lastTap = 0;
+    post.addEventListener("click", function(ev){
+      if (ev.target.closest(".rail") || ev.target.closest(".meta")) return;
+      var now = Date.now();
+      if (now - lastTap < 300) {
+        burst.classList.remove("go"); void burst.offsetWidth; burst.classList.add("go");
+        if (!state.liked[p.src]) toggleLike(i, rail.children[1]);
+      } else {
+        if (v.paused) { v.play(); pause.style.opacity = 0; } else { v.pause(); pause.style.opacity = 1; setTimeout(function(){ pause.style.opacity = 0; }, 600); }
+      }
+      lastTap = now;
+    });
+    var bar = post.querySelector(".progress i");
+    v.addEventListener("timeupdate", function(){ if (v.duration) bar.style.width = (v.currentTime/v.duration*100)+"%"; });
+    feed.appendChild(post);
+  });
+}
+function toggleLike(i, btn){
+  var p = POSTS[i];
+  if (state.liked[p.src]) { delete state.liked[p.src]; btn.classList.remove("liked"); btn.querySelector(".icon").textContent = "🤍"; btn.children[1].textContent = p.likes; }
+  else { state.liked[p.src] = 1; btn.classList.add("liked"); btn.querySelector(".icon").textContent = "❤️"; btn.children[1].textContent = p.likes; }
+  persist();
+}
+function toggleFollow(user, dot){
+  if (state.following[user]) { delete state.following[user]; dot.textContent = "+"; dot.classList.remove("done"); toast("Unfollowed "+user); }
+  else { state.following[user] = 1; dot.textContent = ""; dot.classList.add("done"); toast("Following "+user); }
+  persist();
+}
+var observer = null;
+function watchFeed(){
+  var vids = document.querySelectorAll("#feed video");
+  if (observer) observer.disconnect();
+  if (typeof IntersectionObserver === "undefined") return;
+  observer = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      var v = en.target;
+      if (en.isIntersecting) { if (document.getElementById("home").classList.contains("active")) v.play().catch(function(){}); }
+      else { v.pause(); }
+    });
+  }, { threshold: .6 });
+  vids.forEach(function(v){ observer.observe(v); });
+}
+function pauseFeed(){ document.querySelectorAll("#feed video").forEach(function(v){ v.pause(); }); }
+
+/* ---------- GRID ---------- */
+var chip = "All";
+function buildChips(){
+  var c = document.getElementById("chips");
+  c.innerHTML = "";
+  TAGS.forEach(function(t){
+    var s = el("span", t===chip?"on":"", t);
+    s.onclick = function(){ chip = t; buildChips(); buildGrid(); };
+    c.appendChild(s);
+  });
+}
+function cardHTML(p, i, wide){
+  return '<button class="card" data-i="'+i+'">'+
+    '<div class="thumb"><video src="'+p.src+'#t=1.5" muted preload="metadata" playsinline></video><span class="badge">'+p.ago+'</span></div>'+
+    '<div class="cardinfo"><div class="ca">'+p.ini+'</div><div class="tt"><div class="title">'+p.caption+'</div>'+
+    '<div class="sub"><b>'+p.name+'</b> • '+p.views+'</div></div><div class="kebab">⋮</div></div></button>';
+}
+function buildGrid(){
+  var g = document.getElementById("glist");
+  g.innerHTML = "";
+  POSTS.forEach(function(p, i){
+    if (chip !== "All" && TAGMAP[chip]) {
+      var pat = new RegExp(TAGMAP[chip], "i");
+      var text = (p.caption+" "+p.user).toLowerCase();
+      if (TAGMAP[chip] && !pat.test(text)) return;
+    }
+    var tmp = el("div", null, cardHTML(p, i));
+    var card = tmp.firstElementChild;
+    card.onclick = function(){ openWatch(i); };
+    g.appendChild(card);
+  });
+}
+
+/* ---------- DISCOVER ---------- */
+function buildDiscover(q){
+  var g = document.getElementById("dgrid");
+  g.innerHTML = "";
+  var ql = (q||"").toLowerCase();
+  POSTS.forEach(function(p, i){
+    if (ql && (p.caption+" "+p.user+" "+p.song).toLowerCase().indexOf(ql) < 0) return;
+    var tmp = el("div", null, cardHTML(p, i));
+    var card = tmp.firstElementChild;
+    card.onclick = function(){ openWatch(i); };
+    g.appendChild(card);
+  });
+  if (!g.children.length) g.appendChild(el("div", null, '<div style="padding:30px;color:#aaa;text-align:center">No results for "'+(q||"")+'"</div>'));
+}
+function buildDTags(){
+  var c = document.getElementById("dtags");
+  c.innerHTML = "";
+  ["#fyp","#couplegoals","#foodtok","#cozytok","#aesthetic","#studytok","#fallvibes","#streetwear","#truelove","#goldenhour"].forEach(function(t){
+    var s = el("span", null, t);
+    s.onclick = function(){ document.getElementById("q").value = t.slice(1); buildDiscover(t.slice(1)); };
+    c.appendChild(s);
+  });
+}
+
+/* ---------- INBOX ---------- */
+function buildInbox(){
+  var b = document.getElementById("iblist");
+  b.innerHTML = "";
+  var items = [
+    ["🍑","butttalks_team","Welcome to Butt Talks! Swipe up for the feed, or tap Videos for the grid.","2d",null],
+    ["W","@wheelz","liked your comment: \"found this booth downtown 📞\"","5h",5],
+    ["C","@chefmode","mentioned you in a comment: \"pie o'clock part 2 dropping tonight 🥧\"","1d",6],
+    ["N","@neon.nights","started following you","1d",0],
+    ["O","@oldlove","and 2,418 others liked a video you watched","2d",8],
+    ["P","@parkdates","replied to you: \"next date spot is on you 👀\"","3d",5],
+    ["M","@moody.mia","liked your comment","4d",9],
+    ["G","@goldenhour","posted: caught this on our evening walk 🌅","1d",12]
+  ];
+  items.forEach(function(it){
+    var n = el("div","notif");
+    var thumbHtml = it[4] != null ? '<div class="nthumb"><video src="'+POSTS[it[4]].src+'#t=1" muted preload="metadata" playsinline></video></div>' : "";
+    n.innerHTML = '<div class="na">'+it[0]+'</div><div class="nt"><b>'+it[1]+'</b> '+it[2]+'<small>'+it[3]+' ago</small></div>'+thumbHtml;
+    if (it[4] != null) n.onclick = function(){ openWatch(it[4]); };
+    b.appendChild(n);
+  });
+}
+
+/* ---------- PROFILE ---------- */
+function buildProfile(){
+  var g = document.getElementById("pgrid");
+  g.innerHTML = "";
+  POSTS.forEach(function(p, i){
+    var it = el("div","gitem");
+    it.innerHTML = '<video src="'+p.src+'#t=1" muted preload="metadata" playsinline></video><div class="gl">▶ '+p.likes+'</div>';
+    it.onclick = function(){ openWatch(i); };
+    g.appendChild(it);
+  });
+  var sub = document.getElementById("psub");
+  sub.textContent = state.following["@butttalks_team"] ? "Following ✓" : "Follow +";
+  sub.onclick = function(){ toggleFollow("@butttalks_team", null); sub.textContent = state.following["@butttalks_team"] ? "Following ✓" : "Follow +"; };
+}
+
+/* ---------- WATCH ---------- */
+var watchIdx = 0;
+function openWatch(i){
+  watchIdx = i;
+  var p = POSTS[i];
+  var wv = document.getElementById("wvid");
+  wv.src = p.src;
+  document.getElementById("wtitle").textContent = p.caption;
+  document.getElementById("wstats").textContent = p.views + " • " + p.ago + " • Butt Talks";
+  document.getElementById("wca").textContent = p.ini;
+  document.getElementById("wname").textContent = p.user;
+  document.getElementById("wsubs").textContent = p.subs;
+  document.getElementById("wlike").textContent = "👍 " + p.likes;
+  document.getElementById("wcmt").textContent = "💬 " + p.comments;
+  document.getElementById("wdesc").textContent = p.caption + "  •  ♪ " + p.song + "  •  Filmed on Butt Talks 🍑 #" + p.name.replace(/\./g,"");
+  var sb = document.getElementById("wsub");
+  sb.textContent = state.subs[p.user] ? "Subscribed ✓" : "Subscribe";
+  sb.onclick = function(){
+    if (state.subs[p.user]) { delete state.subs[p.user]; sb.textContent = "Subscribe"; sb.classList.remove("done"); toast("Unsubscribed"); }
+    else { state.subs[p.user] = 1; sb.textContent = "Subscribed ✓"; sb.classList.add("done"); toast("Subscribed to "+p.user); }
+    persist();
+  };
+  var lk = document.getElementById("wlike");
+  lk.className = state.liked[p.src] ? "on" : "";
+  lk.onclick = function(){
+    if (state.liked[p.src]) { delete state.liked[p.src]; lk.classList.remove("on"); lk.textContent = "👍 " + p.likes; }
+    else { state.liked[p.src] = 1; lk.classList.add("on"); lk.textContent = "👍 " + p.likes; toast("Liked"); }
+    persist();
+  };
+  document.getElementById("wdis").onclick = function(){ toast("Feedback sent"); };
+  document.getElementById("wshare").onclick = function(){ openShare(i); };
+  document.getElementById("wcmt").onclick = function(){ openComments(i); };
+  var rel = document.getElementById("wrel");
+  rel.innerHTML = "";
+  POSTS.forEach(function(q, j){
+    if (j === i) return;
+    var r = el("div","rel");
+    r.innerHTML = '<div class="rthumb"><video src="'+q.src+'#t=1" muted preload="metadata" playsinline></video></div><div class="rt"><div class="t">'+q.caption+'</div><div class="s">'+q.name+' • '+q.views+'</div></div>';
+    r.onclick = function(){ openWatch(j); document.getElementById("watch").scrollTop = 0; };
+    rel.appendChild(r);
+  });
+  show("watch");
+  wv.play().catch(function(){});
+}
+document.getElementById("wback").onclick = function(){
+  var wv = document.getElementById("wvid"); wv.pause();
+  show("home");
+};
+
+/* ---------- COMMENTS ---------- */
+var cmtPost = 0;
+function myComments(src){
+  try { return JSON.parse(localStorage.getItem("bt_c_"+src)||"[]"); } catch(e) { return []; }
+}
+function openComments(i){
+  cmtPost = i;
+  var p = POSTS[i];
+  var list = document.getElementById("cmtlist");
+  list.innerHTML = "";
+  var seed = SEEDCOMMENTS.map(function(c){ return { u:c[0], t:c[1], l:c[2] }; });
+  var mine = myComments(p.src).map(function(c){ return { u:"@you", t:c, l:0 }; });
+  seed.concat(mine).forEach(function(c){
+    var row = el("div","cmt");
+    row.innerHTML = '<div class="ca">'+c.u.replace(/[@.]/g,"").slice(0,2).toUpperCase()+'</div><div class="ct"><b>'+c.u+'</b>'+c.t+'</div>';
+    var h = el("button","heart"+(state.cmtliked[c.u+c.t]?" on":""), "🤍");
+    var lh = el("span",null,String(c.l));
+    h.appendChild(lh);
+    h.onclick = function(){
+      var k = c.u+c.t;
+      if (state.cmtliked[k]) { delete state.cmtliked[k]; h.classList.remove("on"); h.firstChild.textContent = "🤍"; lh.textContent = String(c.l); }
+      else { state.cmtliked[k] = 1; h.classList.add("on"); h.firstChild.textContent = "❤️"; lh.textContent = String(c.l+1); }
+      persist();
+    };
+    row.appendChild(h);
+    list.appendChild(row);
+  });
+  document.getElementById("cmtcount").textContent = p.comments + " comments";
+  document.getElementById("cmtsheet").classList.add("open");
+}
+document.getElementById("cmtclose").onclick = function(){ document.getElementById("cmtsheet").classList.remove("open"); };
+document.getElementById("cmtsend").onclick = function(){
+  var inp = document.getElementById("cmtinput");
+  var txt = inp.value.trim();
+  if (!txt) return;
+  var p = POSTS[cmtPost];
+  var mine = myComments(p.src); mine.push(txt);
+  try { localStorage.setItem("bt_c_"+p.src, JSON.stringify(mine)); } catch(e) {}
+  inp.value = "";
+  openComments(cmtPost);
+  toast("Comment posted");
+};
+
+/* ---------- SHARE ---------- */
+function openShare(i){
+  var p = POSTS[i];
+  var sh = document.getElementById("sharesheet");
+  sh.classList.add("open");
+  Array.prototype.forEach.call(sh.querySelectorAll(".sh"), function(b){
+    b.onclick = function(){
+      if (b.dataset.copy) {
+        var link = HOME + "?v=" + p.src;
+        if (navigator.clipboard) navigator.clipboard.writeText(link).then(function(){ toast("Link copied"); }, function(){ toast(link); });
+        else toast(link);
+      } else toast("Shared to " + b.textContent.trim() + " 🍑");
+      sh.classList.remove("open");
+    };
+  });
+}
+document.getElementById("shareclose").onclick = function(){ document.getElementById("sharesheet").classList.remove("open"); };
+
+/* ---------- NAV ---------- */
+var current = "home";
+function show(v){
+  current = v;
+  ["home","discover","inbox","profile","watch"].forEach(function(x){
+    document.getElementById(x).classList.toggle("active", x === v);
+  });
+  document.querySelectorAll("#nav button[data-v]").forEach(function(b){
+    b.classList.toggle("on", b.dataset.v === v);
+  });
+  if (v !== "home") pauseFeed();
+  if (v === "watch") return;
+  if (v === "home") { document.getElementById("topbar").style.display = "flex"; setTimeout(watchFeed, 60); }
+  else document.getElementById("topbar").style.display = "flex";
+}
+document.querySelectorAll("#nav button[data-v]").forEach(function(b){
+  b.onclick = function(){ show(b.dataset.v); };
+});
+function setMode(m){
+  state.mode = m; persist();
+  document.getElementById("home").classList.toggle("gridmode", m === "grid");
+  document.getElementById("tabFeed").classList.toggle("on", m === "feed");
+  document.getElementById("tabGrid").classList.toggle("on", m === "grid");
+  if (m === "grid") pauseFeed(); else watchFeed();
+}
+document.getElementById("tabFeed").onclick = function(){ setMode("feed"); };
+document.getElementById("tabGrid").onclick = function(){ setMode("grid"); };
+document.getElementById("searchTop").onclick = function(){ show("discover"); document.getElementById("q").focus(); };
+document.getElementById("qbtn").onclick = function(){ buildDiscover(document.getElementById("q").value); };
+document.getElementById("q").addEventListener("input", function(){ buildDiscover(this.value); });
+document.getElementById("plusbtn").onclick = function(){ toast("Camera coming soon 🎬 enjoy the feed for now!"); };
+
+buildFeed(); buildChips(); buildGrid(); buildDiscover(""); buildDTags(); buildInbox(); buildProfile();
+show("home"); setMode("feed");
+var deep = new URLSearchParams(location.search).get("v");
+if (deep) { var di = POSTS.findIndex(function(p){ return p.src === deep; }); if (di > -1) openWatch(di); }
+</script>
+</body>
+</html>
